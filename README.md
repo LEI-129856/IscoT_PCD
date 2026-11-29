@@ -141,8 +141,8 @@ java -cp bin iscot.<ClasseCliente> localhost 8080 KITCHEN ACTUATOR
 - [x] ~~Fase 2~~ — suprimida (já resolvida no código base através dos enums `Areas` e `Type`)
 - [x] **Fase 3** — Representação de eventos nas janelas da GUI (eventos de exemplo nos atuadores; eventos gerados pelos sensores apresentados na consola)
 - [x] **Fase 4** — Servidor e ligação inicial dos clientes (modelo cliente-servidor)
-- [ ] **Fase 5** — Troca de eventos entre clientes e servidor (canais de objetos)
-- [ ] **Fase 6** — Troca simples de eventos (1 sensor, 1 decisor, 1 atuador)
+- [x] **Fase 5** — Troca de eventos entre clientes e servidor (canais de objetos)
+- [x] **Fase 6** — Troca simples de eventos (1 sensor, 1 decisor, 1 atuador)
 - [ ] **Fase 7** — Consulta dos eventos com `ModifiedCountdownLatch` por tópico
 - [ ] **Fase 8 (extra)** — Consumo confirmado dos eventos de alto nível
 
