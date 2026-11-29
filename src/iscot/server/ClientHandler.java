@@ -6,13 +6,14 @@ import iscot.enums.Type;
 import iscot.events.Event;
 import iscot.events.RegistrationEvent;
 import iscot.events.RegistrationReply;
+import iscot.events.HighLevelOrderEvent;
+import iscot.events.SensorEvent;
 
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
-import java.util.List;
 
 /**
  * Thread dedicada a um cliente (secção 1.1 do enunciado).
@@ -27,6 +28,8 @@ public class ClientHandler extends Thread {
 
     private final IdGenerator ids;
     private final ClientRegistry clientes;
+    private final EventQueue filaLeituras; // fase 6: onde se publicam os SensorEvent
+    private final EventQueue filaOrdens;   // fase 6: onde se publicam os HighLevelOrderEvent
 
     // Preenchidos quando o registo é aceite
     private String deviceId;
@@ -34,10 +37,12 @@ public class ClientHandler extends Thread {
     private Areas area;
     private Subscription subscription;
 
-    public ClientHandler(Socket socket, IdGenerator ids, ClientRegistry clientes) {
+    public ClientHandler(Socket socket, IdGenerator ids, ClientRegistry clientes, EventQueue filaLeituras, EventQueue filaOrdens) {
         this.socket = socket;
         this.ids = ids;
         this.clientes = clientes;
+        this.filaLeituras = filaLeituras;
+        this.filaOrdens = filaOrdens;
         this.endereco = socket.getRemoteSocketAddress().toString();
     }
 
@@ -60,7 +65,7 @@ public class ClientHandler extends Thread {
             while (true) {
                 Object recebido = in.readObject();
                 if (recebido instanceof Event) {
-                    reencaminhar((Event) recebido);
+                    publicar((Event) recebido);
                 } else {
                     System.out.println("Ignorado objeto que não é um Event, de " + deviceId + ": " + recebido);
                 }
@@ -119,25 +124,23 @@ public class ClientHandler extends Thread {
     }
 
     /**
-     * Fase5: entrega um evento recebido deste cliente a todos os interessados.
-     * A lista de destinatários é uma cópia, por isso os envios são feitos fora do
-     * lock do ClientRegistry.
+     * Fase 6: publica o evento recebido na fila do seu tópico. Quem o entrega é o
+     * TopicDispatcher dessa fila; esta thread volta logo a ler o próximo evento do cliente.
+     * Cada tipo de cliente só pode publicar no seu tópico (secção 1 do enunciado).
      */
-    private void reencaminhar(Event evento) {
-        List<ClientHandler> destinos = clientes.destinatarios(evento);
-        System.out.println("Recebido de " + deviceId + ": " + evento + " -> " + destinos.size() + " destinatário(s)");
-        for (ClientHandler destino : destinos) {
-            try {
-                destino.enviar(evento);
-            } catch (IOException e) {
-                // A ligação desse cliente falhou: a thread dele vai detetá-lo e removê-lo da lista
-                System.out.println("Não foi possível enviar a " + destino.getDeviceId() + ": " + e.getMessage());
-            }
+    private void publicar(Event evento) {
+        if (tipo == Type.SENSOR && evento instanceof SensorEvent) {
+            filaLeituras.publicar(evento);
+        } else if (tipo == Type.DECIDER && evento instanceof HighLevelOrderEvent) {
+            filaOrdens.publicar(evento);
+        } else {
+            System.out.println("Ignorado: um " + tipo + " não pode publicar " + evento.getClass().getSimpleName()
+                    + " (de " + deviceId + ")");
         }
     }
 
     /**
-     * Fase5: envia um evento a ESTE cliente.
+     * Envia um evento a ESTE cliente.
      * synchronized porque várias threads (as dos outros clientes) podem chamar este
      * método ao mesmo tempo, e dois writeObject em simultâneo no mesmo stream
      * misturavam os bytes e corrompiam a ligação.
