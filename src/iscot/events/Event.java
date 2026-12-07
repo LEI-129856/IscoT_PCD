@@ -3,6 +3,7 @@ package iscot.events;
 import java.io.Serializable;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
 import iscot.enums.Areas;
 
@@ -18,6 +19,7 @@ public abstract class Event implements Serializable {
     private final String senderId;     // ID do dispositivo que criou o evento (null antes do registo)
     private final Areas area;          // divisão da casa a que o evento diz respeito
     private final LocalTime timestamp; // momento em que o evento foi criado
+    private final String id = UUID.randomUUID().toString();
 
     protected Event(String senderId, Areas area) {
         if (area == null) {
@@ -42,6 +44,10 @@ public abstract class Event implements Serializable {
 
     public String getFormattedTime() {
         return timestamp.format(FORMATO);
+    }
+
+    public String getId() {
+        return id;
     }
 
     @Override
