@@ -2,9 +2,11 @@ package iscot.events;
 
 import iscot.enums.Areas;
 import iscot.enums.Subscription;
-import iscot.enums.Type;
 
-/** Enviado pelo cliente quando se liga ao servidor, a dizer o seu tipo e área. */
+/**
+ * Enviado pelo cliente quando se liga ao servidor, a dizer o seu tipo, a sua área
+ * e que eventos quer receber (subscrição).
+ */
 public class RegistrationEvent extends Event {
     private static final long serialVersionUID = 1L;
 

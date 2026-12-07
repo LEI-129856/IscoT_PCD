@@ -69,10 +69,6 @@ public class Light {
 			janela.pack();
 			janela.setVisible(true);
 
-			//Thread.sleep(5000);
-			//lampada.setLigada(true);
-
-			// TODO: receive and handle messages from server
 			// Fase 5: as ordens chegam do servidor. A thread de receção chama o aplicarOrdem
 			// sempre que chega uma ordem deste tipo (o servidor só envia as da nossa subscrição e área).
 			ligacao.iniciarRececao(evento -> {
@@ -83,8 +79,7 @@ public class Light {
 				}
 			});
 
-			/* TODO: for first phase: create an appropriate event hardcoded locally and change the GUI accordingly
-			// Fase 3: ordens criadas à mão, a simular as que vão chegar do servidor
+			/* Fase 3: ordens criadas à mão, a simular as que vão chegar do servidor
 			String decisorTeste = "DecisorTeste"; // no sistema final, quem cria as ordens é um decisor
 			Thread.sleep(3000);
 			aplicarOrdem(lampada, historico, new AreaLightingOrderEvent(decisorTeste, area, true, 80));
