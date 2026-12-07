@@ -148,7 +148,7 @@ java -cp bin iscot.<ClasseCliente> localhost 8080 KITCHEN ACTUATOR
 
 ## Autores
 
-- <!-- Nome 1 — nº de aluno -->
-- <!-- Nome 2 — nº de aluno -->
+- Bruno Frasco - 129856
+- Rafael Passinhas - 129856
 
 Unidade curricular: Programação Concorrente e Distribuída (PCD) — ISCTE, 2026/27
