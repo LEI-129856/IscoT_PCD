@@ -5,21 +5,19 @@ import iscot.events.Event;
 import java.io.IOException;
 import java.util.List;
 
-/**
- * Thread que entrega os eventos de uma fila (fase 6).
- * Há uma por tópico: tira um evento de cada vez da cabeça da fila e entrega-o
- * a todos os clientes interessados. Se a fila estiver vazia, fica à espera no retirar().
- * Na fase 7 é aqui que se vai esperar pelas confirmações (latch) antes de passar ao seguinte.
- */
 public class TopicDispatcher extends Thread {
+
+    private static final int TEMPO_MAXIMO_MS = 5000; // quanto se espera pelas confirmações
 
     private final EventQueue fila;
     private final ClientRegistry clientes;
+    private final AckTracker acks;
 
-    public TopicDispatcher(EventQueue fila, ClientRegistry clientes) {
-        super("Dispatcher - " + fila.getNome()); // nome da thread, útil no debugger
+    public TopicDispatcher(EventQueue fila, ClientRegistry clientes, AckTracker acks) {
+        super("Dispatcher - " + fila.getNome());
         this.fila = fila;
         this.clientes = clientes;
+        this.acks = acks;
     }
 
     @Override
@@ -34,17 +32,31 @@ public class TopicDispatcher extends Thread {
         }
     }
 
-    /** Entrega um evento a todos os clientes que o subscreveram (tipo e área). */
-    private void entregar(Event evento) {
-        List<ClientHandler> destinos = clientes.destinatarios(evento); // cópia: envia fora do lock
+    private void entregar(Event evento) throws InterruptedException {
+        List<ClientHandler> destinos = clientes.destinatarios(evento);
         System.out.println("[" + fila.getNome() + "] " + evento + " -> " + destinos.size() + " destinatário(s)");
+
+        // 1. Latch com tantas confirmações quantos os destinatários; registado ANTES de enviar
+        ModifiedCountdownLatch latch = new ModifiedCountdownLatch(destinos.size());
+        acks.registar(evento.getId(), latch);
+
+        // 2. Envia a todos
         for (ClientHandler destino : destinos) {
             try {
                 destino.enviar(evento);
             } catch (IOException e) {
-                // A ligação desse cliente falhou: a thread dele vai detetá-lo e removê-lo da lista
                 System.out.println("Não foi possível enviar a " + destino.getDeviceId() + ": " + e.getMessage());
+                latch.countdown(); // esse cliente nunca vai confirmar
             }
         }
+
+        // 3. Espera que todos confirmem (ou o tempo acabe)
+        latch.await(TEMPO_MAXIMO_MS);
+        if (latch.getCount() == 0) {
+            System.out.println("[" + fila.getNome() + "] consumido por todos");
+        } else {
+            System.out.println("[" + fila.getNome() + "] timeout: faltaram " + latch.getCount() + " confirmação(ões)");
+        }
+        acks.remover(evento.getId());
     }
 }

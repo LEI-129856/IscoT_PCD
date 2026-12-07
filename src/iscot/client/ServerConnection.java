@@ -1,6 +1,7 @@
 package iscot.client;
 
 import iscot.enums.Areas;
+import iscot.events.ConsumptionAck;
 import iscot.events.Event;
 import iscot.events.RegistrationEvent;
 import iscot.events.RegistrationReply;
@@ -92,7 +93,9 @@ public class ServerConnection {
                 while (true) {
                     Object recebido = in.readObject(); // bloqueia até chegar um evento
                     if (recebido instanceof Event) {
-                        tratador.accept((Event) recebido);
+                        Event evento = (Event) recebido;
+                        tratador.accept(evento);
+                        enviar(new ConsumptionAck(deviceId, evento.getArea(), evento.getId())); // fase 7: avisa o servidor
                     } else {
                         System.out.println("Ignorado objeto que não é um Event: " + recebido);
                     }
