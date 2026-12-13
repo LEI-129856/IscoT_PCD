@@ -20,9 +20,9 @@ Sensores ──(SensorEvent)──► IscoT ──(SensorEvent)──► Decisor
 
 | Cliente | Publica | Consome |
 |---------|---------|---------|
-| **Sensor** | `SensorEvent` | — |
-| **Decisor** | `HighLevelOrderEvent` | `SensorEvent` |
-| **Atuador** | — | `HighLevelOrderEvent` |
+| **Sensor** | `SensorEvent` | Nada |
+| **Decisor** | `HighLevelOrderEvent`, `ConsumptionAck` | `SensorEvent` |
+| **Atuador** | `ConsumptionAck` | `HighLevelOrderEvent` |
 
 ### Tipos de cliente e áreas
 
@@ -44,7 +44,7 @@ Event (abstrata)
 │   ├── AreaLightingOrderEvent
 │   ├── AreaTemperatureOrderEvent
 │   └── AreaVentilationOrderEvent
-└── ReceptionConfirmationMessage       # (extra) confirmação de execução
+└── ConsumptionAck                     # confirmação de consumo de um evento
 ```
 
 ---
@@ -86,8 +86,8 @@ No arranque, o cliente liga-se automaticamente ao servidor e indica o seu tipo e
 ### Histórico de ações
 Cada atuador mantém um histórico, consultável pelo utilizador, de todas as ações tomadas desde que foi ligado. Exemplo: `Lâmpada desligada - HH:MM:SS`.
 
-### Extra: confirmações de execução
-Após processar uma ordem, o atuador pode enviar um `ReceptionConfirmationMessage`. O servidor aguarda todas as confirmações de um tópico antes de registar o sucesso da interação.
+### Extra: confirmações de execução (por implementar)
+Após processar uma ordem, o atuador poderá enviar um `ReceptionConfirmationMessage`. O servidor aguardará todas as confirmações de um tópico antes de registar o sucesso da interação.
 
 ```json
 {
@@ -110,27 +110,39 @@ IscoT_PCD/
 
 ## Requisitos
 
-- Java (JDK) <!-- indicar a versão usada -->
+- Java (JDK) 8 ou superior
 
 ## Compilar e executar
 
-> Substituir `<Classe>` pelas classes `main` reais do projeto.
+Compilar, a partir da raiz do repositório:
 
 ```bash
-# Compilar
-javac -d bin src/iscot/*.java
-
-# Servidor
-java -cp bin iscot.<ClasseServidor> <PORT>
-
-# Cliente (sensor, decisor ou atuador)
-java -cp bin iscot.<ClasseCliente> <IP> <PORT> <AreaDispositivo> <TipoDispositivo>
+javac -encoding UTF-8 -d bin src/iscot/*/*.java src/iscot/client/gui/*.java
 ```
 
-Exemplo de cliente:
+Arrancar primeiro o servidor e depois os clientes, cada um no seu terminal:
 
 ```bash
-java -cp bin iscot.<ClasseCliente> localhost 8080 KITCHEN ACTUATOR
+# Servidor
+java -cp bin iscot.server.Server <PORTO>
+
+# Clientes
+java -cp bin iscot.client.<Classe> <IP> <PORTO> <Area> <Tipo>
+```
+
+| Tipo | Classes |
+|------|---------|
+| `SENSOR` | `LightSensor`, `TemperatureSensor`, `HumiditySensor`, `GroundMoistureSensor` |
+| `DECIDER` | `LightDecider`, `TemperatureDecider`, `VentilationDecider`, `IrrigationDecider` |
+| `ACTUATOR` | `Light`, `AirConditioner`, `Ventilator`, `Irrigation` |
+
+Exemplo (iluminação da cozinha):
+
+```bash
+java -cp bin iscot.server.Server 8080
+java -cp bin iscot.client.Light localhost 8080 KITCHEN ACTUATOR
+java -cp bin iscot.client.LightDecider localhost 8080 KITCHEN DECIDER
+java -cp bin iscot.client.LightSensor localhost 8080 KITCHEN SENSOR
 ```
 
 ---
@@ -143,12 +155,12 @@ java -cp bin iscot.<ClasseCliente> localhost 8080 KITCHEN ACTUATOR
 - [x] **Fase 4** — Servidor e ligação inicial dos clientes (modelo cliente-servidor)
 - [x] **Fase 5** — Troca de eventos entre clientes e servidor (canais de objetos)
 - [x] **Fase 6** — Troca simples de eventos (1 sensor, 1 decisor, 1 atuador)
-- [ ] **Fase 7** — Consulta dos eventos com `ModifiedCountdownLatch` por tópico
+- [x] **Fase 7** — Consulta dos eventos com `ModifiedCountdownLatch` por tópico
 - [ ] **Fase 8 (extra)** — Consumo confirmado dos eventos de alto nível
 
 ## Autores
 
 - Bruno Frasco - 129856
-- Rafael Passinhas - 129856
+- Rafael Passinhas - 129881
 
 Unidade curricular: Programação Concorrente e Distribuída (PCD) — ISCTE, 2026/27
