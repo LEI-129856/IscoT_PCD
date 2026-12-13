@@ -12,6 +12,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.util.function.Consumer;
+import iscot.events.HighLevelOrderEvent;
 
 /**
  * Ligação de um cliente ao servidor IscoT.
@@ -95,7 +96,11 @@ public class ServerConnection {
                     if (recebido instanceof Event) {
                         Event evento = (Event) recebido;
                         tratador.accept(evento);
-                        enviar(new ConsumptionAck(deviceId, evento.getArea(), evento.getId())); // fase 7: avisa o servidor
+                        // Fase 7: ack automático. Fase 8: as ordens não levam ack, porque é o
+                        // próprio atuador que envia a ReceptionConfirmationMessage (OK/NOK).
+                        if (!(evento instanceof HighLevelOrderEvent)) {
+                            enviar(new ConsumptionAck(deviceId, evento.getArea(), evento.getId()));
+                        }
                     } else {
                         System.out.println("Ignorado objeto que não é um Event: " + recebido);
                     }
