@@ -22,12 +22,12 @@ Sensores ──(SensorEvent)──► IscoT ──(SensorEvent)──► Decisor
 |---------|---------|---------|
 | **Sensor** | `SensorEvent` | Nada |
 | **Decisor** | `HighLevelOrderEvent`, `ConsumptionAck` | `SensorEvent` |
-| **Atuador** | `ConsumptionAck` | `HighLevelOrderEvent` |
+| **Atuador** | `ReceptionConfirmationMessage` | `HighLevelOrderEvent` |
 
 ### Tipos de cliente e áreas
 
 - **Tipos** (enum `Type`): `SENSOR`, `DECIDER`, `ACTUATOR`
-- **Áreas** (enum `Areas`): `LIVINGROOM`, `BEDROOM`, `KITCHEN`, `WC`, `GARDEN`
+- **Áreas** (enum `Areas`): `LivingRoom`, `BedRoom`, `Kitchen`, `WC`, `Garden`
 
 ### Hierarquia de eventos
 
@@ -44,7 +44,8 @@ Event (abstrata)
 │   ├── AreaLightingOrderEvent
 │   ├── AreaTemperatureOrderEvent
 │   └── AreaVentilationOrderEvent
-└── ConsumptionAck                     # confirmação de consumo de um evento
+├── ConsumptionAck                     # confirmação de consumo de uma leitura (fase 7)
+└── ReceptionConfirmationMessage       # confirmação de execução de uma ordem, OK/NOK (fase 8)
 ```
 
 ---
@@ -86,8 +87,13 @@ No arranque, o cliente liga-se automaticamente ao servidor e indica o seu tipo e
 ### Histórico de ações
 Cada atuador mantém um histórico, consultável pelo utilizador, de todas as ações tomadas desde que foi ligado. Exemplo: `Lâmpada desligada - HH:MM:SS`.
 
-### Extra: confirmações de execução (por implementar)
-Após processar uma ordem, o atuador poderá enviar um `ReceptionConfirmationMessage`. O servidor aguardará todas as confirmações de um tópico antes de registar o sucesso da interação.
+### Extra: confirmações de execução
+Depois de processar cada ordem, o atuador envia ao servidor uma `ReceptionConfirmationMessage` com o ID da ordem, o seu `deviceId` e um `Status` (`OK` se executou, `NOK` se deu erro ou se a ordem não era do seu tipo). Para as ordens, esta confirmação substitui o `ConsumptionAck` da fase 7 e faz `countdown` no mesmo latch.
+
+O servidor guarda, para cada ordem em entrega, o latch e a lista de NOK (`EntregaPendente`) e, depois do `await`, regista um de três resultados:
+- `consumido por todos com sucesso`
+- `concluído com NOK de: [...]`
+- `timeout: faltaram N confirmação(ões)`
 
 ```json
 {
@@ -156,7 +162,7 @@ java -cp bin iscot.client.LightSensor localhost 8080 KITCHEN SENSOR
 - [x] **Fase 5** — Troca de eventos entre clientes e servidor (canais de objetos)
 - [x] **Fase 6** — Troca simples de eventos (1 sensor, 1 decisor, 1 atuador)
 - [x] **Fase 7** — Consulta dos eventos com `ModifiedCountdownLatch` por tópico
-- [ ] **Fase 8 (extra)** — Consumo confirmado dos eventos de alto nível
+- [x] **Fase 8 (extra)** — Consumo confirmado dos eventos de alto nível
 
 ## Autores
 
