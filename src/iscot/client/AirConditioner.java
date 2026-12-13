@@ -11,6 +11,11 @@ import java.io.IOException;
 import java.net.UnknownHostException;
 import iscot.enums.Type;
 
+import iscot.enums.Status;
+import iscot.events.Event;
+import iscot.events.HighLevelOrderEvent;
+import iscot.events.ReceptionConfirmationMessage;
+
 public class AirConditioner {
 
 	/**
@@ -71,14 +76,23 @@ public class AirConditioner {
 			janela.pack();
 			janela.setVisible(true);
 
-
-			// Fase 5: as ordens chegam do servidor. A thread de receção chama o aplicarOrdem
-			// sempre que chega uma ordem deste tipo (o servidor só envia as da nossa subscrição e área).
+			// Fase 8: depois de cada ordem, confirma ao servidor se a executou (OK) ou não (NOK).
 			ligacao.iniciarRececao(evento -> {
+				Status estado;
 				if (evento instanceof AreaTemperatureOrderEvent) {
-					aplicarOrdem(ac, historico, (AreaTemperatureOrderEvent) evento);
+					try {
+						aplicarOrdem(ac, historico, (AreaTemperatureOrderEvent) evento);
+						estado = Status.OK;
+					} catch (RuntimeException e) {
+						System.err.println("Erro ao executar " + evento + ": " + e.getMessage());
+						estado = Status.NOK;
+					}
 				} else {
 					System.out.println("Ignorado evento inesperado: " + evento);
+					estado = Status.NOK;
+				}
+				if (evento instanceof HighLevelOrderEvent) {
+					confirmar(evento, estado);
 				}
 			});
 
@@ -116,5 +130,14 @@ public class AirConditioner {
 
 		// 3. Acrescentar ao histórico na thread do Swing (EDT)
 		SwingUtilities.invokeLater(() -> historico.append(linha + "\n"));
+	}
+
+	/** Fase 8: envia ao servidor a confirmação de execução da ordem. */
+	private static void confirmar(Event ordem, Status estado) {
+		try {
+			ligacao.enviar(new ReceptionConfirmationMessage(ligacao.getDeviceId(), ordem.getArea(), ordem.getId(), estado));
+		} catch (IOException e) {
+			System.err.println("Não foi possível enviar a confirmação: " + e.getMessage());
+		}
 	}
 }

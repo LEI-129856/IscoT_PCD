@@ -2,26 +2,30 @@ package iscot.client;
 
 import iscot.client.gui.LightIcon;
 import iscot.enums.Areas;
+import iscot.enums.Status;
 import iscot.enums.Subscription;
+import iscot.enums.Type;
 import iscot.events.AreaLightingOrderEvent;
+import iscot.events.Event;
+import iscot.events.HighLevelOrderEvent;
+import iscot.events.ReceptionConfirmationMessage;
 
 import javax.swing.*;
 import java.awt.*;
 import java.io.IOException;
 import java.net.UnknownHostException;
-import iscot.enums.Type;
 
 public class Light {
 
 	/**
-	 * 
+	 *
 	 * @param server address and port
 	 * @param roomName: string
-	 * @throws IOException 
-	 * @throws UnknownHostException 
-	 * @throws NumberFormatException 
-	 * @throws InterruptedException 
-	 * @throws ClassNotFoundException 
+	 * @throws IOException
+	 * @throws UnknownHostException
+	 * @throws NumberFormatException
+	 * @throws InterruptedException
+	 * @throws ClassNotFoundException
 	 */
 
 	// Guardada num campo para a ligação não ser "limpa" (e fechada) quando o main termina
@@ -69,13 +73,23 @@ public class Light {
 			janela.pack();
 			janela.setVisible(true);
 
-			// Fase 5: as ordens chegam do servidor. A thread de receção chama o aplicarOrdem
-			// sempre que chega uma ordem deste tipo (o servidor só envia as da nossa subscrição e área).
+			// Fase 8: depois de cada ordem, confirma ao servidor se a executou (OK) ou não (NOK).
 			ligacao.iniciarRececao(evento -> {
+				Status estado;
 				if (evento instanceof AreaLightingOrderEvent) {
-					aplicarOrdem(lampada, historico, (AreaLightingOrderEvent) evento);
+					try {
+						aplicarOrdem(lampada, historico, (AreaLightingOrderEvent) evento);
+						estado = Status.OK;
+					} catch (RuntimeException e) {
+						System.err.println("Erro ao executar " + evento + ": " + e.getMessage());
+						estado = Status.NOK;
+					}
 				} else {
 					System.out.println("Ignorado evento inesperado: " + evento);
+					estado = Status.NOK;
+				}
+				if (evento instanceof HighLevelOrderEvent) {
+					confirmar(evento, estado);
 				}
 			});
 
@@ -91,24 +105,33 @@ public class Light {
 	}
 
 	/**
-     * Executa uma ordem de iluminação: muda o ícone e regista a ação no histórico.
-     * Na fase 3 é chamado pelo main com ordens de teste; na fase 5 vai ser chamado
-     * pela thread que recebe as ordens do servidor.
-     */
-    private static void aplicarOrdem(LightIcon lampada, JTextArea historico, AreaLightingOrderEvent ordem) {
-        // 1. Mudar o ícone de acordo com a ordem
-        lampada.setLigada(ordem.isOn());
-        lampada.setIntensidade(ordem.getIntensity());
+	 * Executa uma ordem de iluminação: muda o ícone e regista a ação no histórico.
+	 * Na fase 3 é chamado pelo main com ordens de teste; na fase 5 vai ser chamado
+	 * pela thread que recebe as ordens do servidor.
+	 */
+	private static void aplicarOrdem(LightIcon lampada, JTextArea historico, AreaLightingOrderEvent ordem) {
+		// 1. Mudar o ícone de acordo com a ordem
+		lampada.setLigada(ordem.isOn());
+		lampada.setIntensidade(ordem.getIntensity());
 
-        // 2. Montar a linha do histórico: "Lâmpada ligada (80%) - HH:MM:SS"
-        String linha;
-        if (ordem.isOn()) {
-            linha = "Lâmpada ligada (" + ordem.getIntensity() + "%) - " + ordem.getFormattedTime();
-        } else {
-            linha = "Lâmpada desligada - " + ordem.getFormattedTime();
-        }
+		// 2. Montar a linha do histórico: "Lâmpada ligada (80%) - HH:MM:SS"
+		String linha;
+		if (ordem.isOn()) {
+			linha = "Lâmpada ligada (" + ordem.getIntensity() + "%) - " + ordem.getFormattedTime();
+		} else {
+			linha = "Lâmpada desligada - " + ordem.getFormattedTime();
+		}
 
-        // 3. Acrescentar ao histórico na thread do Swing (EDT)
-        SwingUtilities.invokeLater(() -> historico.append(linha + "\n"));
-    }
+		// 3. Acrescentar ao histórico na thread do Swing (EDT)
+		SwingUtilities.invokeLater(() -> historico.append(linha + "\n"));
+	}
+
+	/** Fase 8: envia ao servidor a confirmação de execução da ordem. */
+	private static void confirmar(Event ordem, Status estado) {
+		try {
+			ligacao.enviar(new ReceptionConfirmationMessage(ligacao.getDeviceId(), ordem.getArea(), ordem.getId(), estado));
+		} catch (IOException e) {
+			System.err.println("Não foi possível enviar a confirmação: " + e.getMessage());
+		}
+	}
 }

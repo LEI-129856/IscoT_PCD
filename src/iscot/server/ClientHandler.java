@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
+import iscot.events.ReceptionConfirmationMessage;
 
 public class ClientHandler extends Thread {
 
@@ -59,6 +60,8 @@ public class ClientHandler extends Thread {
                 Object recebido = in.readObject();
                 if (recebido instanceof ConsumptionAck) {
                     acks.confirmar(((ConsumptionAck) recebido).getEventId()); // fase 7: countdown no latch
+                } else if (recebido instanceof ReceptionConfirmationMessage) {
+                    confirmacao((ReceptionConfirmationMessage) recebido); // fase 8
                 } else if (recebido instanceof Event) {
                     publicar((Event) recebido);
                 } else {
@@ -124,6 +127,16 @@ public class ClientHandler extends Thread {
             System.out.println("Ignorado: um " + tipo + " não pode publicar " + evento.getClass().getSimpleName()
                     + " (de " + deviceId + ")");
         }
+    }
+
+    /** Fase 8: confirmação de execução de uma ordem. Só os atuadores podem confirmar. */
+    private void confirmacao(ReceptionConfirmationMessage c) {
+        if (tipo != Type.ACTUATOR) {
+            System.out.println("Ignorada confirmação de " + deviceId + ": não é um atuador");
+            return;
+        }
+        System.out.println("Confirmação de " + deviceId + ": " + c.getStatus());
+        acks.confirmar(c.getEventId(), deviceId, c.getStatus());
     }
 
     public synchronized void enviar(Event evento) throws IOException {

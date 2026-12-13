@@ -36,9 +36,9 @@ public class TopicDispatcher extends Thread {
         List<ClientHandler> destinos = clientes.destinatarios(evento);
         System.out.println("[" + fila.getNome() + "] " + evento + " -> " + destinos.size() + " destinatário(s)");
 
-        // 1. Latch com tantas confirmações quantos os destinatários; registado ANTES de enviar
-        ModifiedCountdownLatch latch = new ModifiedCountdownLatch(destinos.size());
-        acks.registar(evento.getId(), latch);
+        // 1. Entrega com tantas confirmações quantos os destinatários; registada ANTES de enviar
+        EntregaPendente entrega = new EntregaPendente(destinos.size());
+        acks.registar(evento.getId(), entrega);
 
         // 2. Envia a todos
         for (ClientHandler destino : destinos) {
@@ -46,16 +46,19 @@ public class TopicDispatcher extends Thread {
                 destino.enviar(evento);
             } catch (IOException e) {
                 System.out.println("Não foi possível enviar a " + destino.getDeviceId() + ": " + e.getMessage());
-                latch.countdown(); // esse cliente nunca vai confirmar
+                entrega.confirmar(); // esse cliente nunca vai confirmar
             }
         }
 
-        // 3. Espera que todos confirmem (ou o tempo acabe)
-        latch.await(TEMPO_MAXIMO_MS);
-        if (latch.getCount() == 0) {
-            System.out.println("[" + fila.getNome() + "] consumido por todos");
+        // 3. Espera que todos confirmem (ou o tempo acabe) e regista o resultado
+        entrega.await(TEMPO_MAXIMO_MS);
+        List<String> noks = entrega.getNoks();
+        if (entrega.faltam() > 0) {
+            System.out.println("[" + fila.getNome() + "] timeout: faltaram " + entrega.faltam() + " confirmação(ões)");
+        } else if (!noks.isEmpty()) {
+            System.out.println("[" + fila.getNome() + "] concluído com NOK de: " + noks);
         } else {
-            System.out.println("[" + fila.getNome() + "] timeout: faltaram " + latch.getCount() + " confirmação(ões)");
+            System.out.println("[" + fila.getNome() + "] consumido por todos com sucesso");
         }
         acks.remover(evento.getId());
     }
